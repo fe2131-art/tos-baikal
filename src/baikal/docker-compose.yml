@@ -1,0 +1,177 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Baikal CalDAV and
+    # CardDAV server,
+    # packaged unmodified
+    # from the ckulka/baikal
+    # Docker Hub image that
+    # the upstream Baikal
+    # project points to,
+    # version-pinned to the
+    # 0.10.1-apache-php8.2
+    # tag for amd64 and
+    # arm64, not latest.
+    # Baikal is licensed
+    # under GPL-3.0 (see
+    # upstream-LICENSE.txt)
+    # and the Baikal name is
+    # a trademark of its
+    # owner (see the .lang,
+    # disclosed in all 26
+    # languages). One
+    # container, one
+    # published port, no
+    # external database: the
+    # install wizard creates
+    # an embedded SQLite
+    # database in the data
+    # folder below. The
+    # image also contains an
+    # HTTPS listener with a
+    # self-signed certificate
+    # on container port 443;
+    # this package does not
+    # publish it.
+    image: ckulka/baikal:0.10.1-apache-php8.2
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # Admin web UI and the
+    # CalDAV/CardDAV
+    # endpoints (port 80
+    # inside the container,
+    # served by the image
+    # Apache) at <NAS>:18508.
+    # There is NO default
+    # admin password: on
+    # first start the install
+    # wizard at /admin/install/
+    # asks you to set the
+    # admin password and
+    # creates the SQLite
+    # database, then disables
+    # itself. Complete the
+    # wizard immediately
+    # after first start,
+    # because until then
+    # anyone on the LAN who
+    # can reach the port can
+    # run it and set the
+    # admin password. After
+    # installation, create
+    # DAV users in the admin
+    # UI; the DAV endpoints
+    # require Digest
+    # authentication.
+    # Traffic is plain
+    # unencrypted HTTP;
+    # trusted LAN only, never
+    # expose it to the
+    # internet. This is the
+    # only published port.
+    ports:
+      - "18508:80"
+    # Data folders: config
+    # holds baikal.yaml
+    # (settings, admin
+    # password hash and the
+    # database encryption
+    # key) and specific
+    # holds the SQLite
+    # database with all DAV
+    # users, calendars and
+    # address books. Back
+    # both folders up with
+    # the rest of the NAS
+    # data and keep them
+    # private. The image
+    # entrypoint fixes the
+    # ownership to the
+    # www-data user 33:33 on
+    # every start.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data/config:/var/www/baikal/config
+      - /Volume1/DockerAppData/__APP_ID__/data/specific:/var/www/baikal/Specific
+    # Configuration by the
+    # install wizard and the
+    # admin UI only; no
+    # credentials are set
+    # here. BAIKAL_SERVERNAME
+    # only sets the Apache
+    # ServerName directive to
+    # silence the startup
+    # warning.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+      - BAIKAL_SERVERNAME=baikal.local
+    # user: "0:0" is
+    # DELIBERATE and
+    # required: the official
+    # image has no USER, its
+    # entrypoint chowns the
+    # data folders to
+    # www-data and Apache
+    # starts as root to bind
+    # port 80, then its
+    # worker processes drop
+    # to the www-data user
+    # 33:33. Starting the
+    # container as 33:33
+    # would break the chown
+    # and the port 80 bind.
+    # No privileged mode,
+    # host networking or
+    # device access is
+    # needed beyond binding
+    # the container port 80
+    # as root inside the
+    # container.
+    user: "0:0"
+    # Third-party connection
+    # disclosure: the server
+    # itself sends nothing
+    # out by default. There
+    # is no analytics or
+    # telemetry and the
+    # admin pages load no
+    # external assets. Your
+    # CalDAV and CardDAV
+    # client apps connect to
+    # this server to sync
+    # calendars and contacts.
+    # Calendar invitation
+    # e-mail is sent through
+    # the bundled msmtp only
+    # if an administrator
+    # configures an outgoing
+    # mail server; nothing is
+    # mailed by default.
+    # Privacy: DAV users,
+    # calendars, events and
+    # contacts are stored in
+    # the SQLite database in
+    # the data folder on this
+    # NAS; keep the LAN
+    # trusted and back the
+    # folder up. This is
+    # disclosed in the .lang
+    # in all 26 languages.
+    # Healthcheck: the image
+    # ships curl; the probe
+    # HTTP-GETs the admin
+    # page on port 80, which
+    # answers once Apache and
+    # PHP are up.
+    healthcheck:
+      test: ["CMD", "curl", "--noproxy", "*", "-fsS", "-o", "/dev/null", "http://127.0.0.1:80/admin/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+x-app-meta:
+  web:
+    port: 18508
+    protocol: http
